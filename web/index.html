@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Panel Produccion</title>
+  <style>
+    body { margin: 0; font-family: Segoe UI, Arial, sans-serif; background: #f3f4f6; color: #111827; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; }
+    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+    h1 { margin: 0 0 12px; font-size: 1.35rem; }
+    h2 { margin: 0 0 8px; font-size: 1.05rem; }
+    .line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+    button, input { min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1px solid #d1d5db; }
+    button { cursor: pointer; background: #0f766e; color: #fff; border: none; }
+    button.gray { background: #374151; }
+    button.warn { background: #b91c1c; }
+    .status { font-size: 0.92rem; color: #14532d; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid #e5e7eb; padding: 8px; text-align: left; font-size: 0.9rem; }
+    th { background: #f9fafb; }
+    .table-wrap { overflow-x: auto; }
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+    .modal { background: #fff; border-radius: 12px; padding: 24px; max-width: 420px; width: 90%; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.25); }
+    .modal h3 { margin: 0 0 12px; color: #991b1b; }
+    .modal p { margin: 0 0 20px; font-size: 0.95rem; color: #374151; }
+    .modal-btns { display: flex; gap: 10px; justify-content: center; }
+    .modal-btns button { min-width: 120px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 600; }
+    .badge-go { background: #dbeafe; color: #1d4ed8; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Panel Produccion Modbus <span class="badge badge-go">Go</span></h1>
+
+    <div class="card">
+      <h2>Controles</h2>
+      <div class="line">
+        <button id="btnRefresh" class="gray">Refrescar lectura</button>
+        <label><input id="auto" type="checkbox" checked /> Auto (vivo 2s / analisis 30s)</label>
+      </div>
+      <div id="statusLive" class="status">Esperando lectura...</div>
+    </div>
+
+    <div class="card">
+      <h2>Reset por maquina</h2>
+      <div class="line">
+        <button data-reset-id="1" class="warn">Reset Telar 1</button>
+        <button data-reset-id="2" class="warn">Reset Telar 2</button>
+        <button data-reset-id="3" class="warn">Reset Telar 3</button>
+        <button data-reset-id="4" class="warn">Reset Cortadora 1</button>
+        <button data-reset-id="5" class="warn">Reset Cortadora 2</button>
+        <button data-reset-id="6" class="warn">Reset Cortadora 3</button>
+        <button data-reset-id="7" class="warn">Reset Cortadora 4</button>
+      </div>
+      <div class="line">
+        <button id="btnFullReset" class="warn" style="background:#7f1d1d;margin-top:4px">Reset COMPLETO (PLC + BD)</button>
+      </div>
+      <div id="statusReset" class="status">Sin acciones</div>
+    </div>
+
+    <div id="resetModal" class="modal-bg">
+      <div class="modal">
+        <h3>Confirmar Reset Completo</h3>
+        <p>Esto va a resetear los contadores de TODAS las maquinas (D1000-D1061 y D1100-D1121) y borrar TODOS los datos de la base de datos (lecturas y eventos).<br><br><strong>Esta accion no se puede deshacer.</strong></p>
+        <div class="modal-btns">
+          <button id="modalCancel" class="gray">Cancelar</button>
+          <button id="modalConfirm" class="warn">Si, resetear todo</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Analisis Diario por Horas</h2>
+      <div class="line">
+        <input id="day" type="date" />
+        <button id="btnAnalyze">Analizar</button>
+      </div>
+      <div id="statusAnalysis" class="status">Sin analisis</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Horas</th>
+              <th>Maquina</th>
+              <th>Vel promedio (hora)</th>
+              <th>Produccion en la hora</th>
+              <th>Tiempo parado</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="analysisRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Lectura en vivo</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Descripcion</th><th>Registro</th><th>Tipo</th><th>Valor</th></tr>
+          </thead>
+          <tbody id="liveRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
