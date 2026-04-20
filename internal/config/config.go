@@ -32,23 +32,41 @@ type Config struct {
 
 	// Heartbeat (segundos sin cambio antes de forzar guardado)
 	HeartbeatIntervalS int
+
+	// Agregación
+	AggregationInterval time.Duration
+	SummaryRetentionDays int
+
+	// Sincronización
+	SyncEnabled   bool
+	SyncAPIURL    string
+	SyncAPIKey    string
+	SyncInterval  time.Duration
+	SyncBatchSize int
 }
 
 // Load lee la configuración desde variables de entorno con defaults.
 func Load() *Config {
 	return &Config{
-		PLCIP:              envStr("PLC_IP", "192.168.100.64"),
-		PLCPort:            envInt("PLC_PORT", 502),
-		PLCSlaveID:         byte(envInt("PLC_SLAVE_ID", 1)),
-		PLCTimeout:         time.Duration(envInt("PLC_TIMEOUT_MS", 3000)) * time.Millisecond,
-		PollInterval:       time.Duration(envInt("POLL_INTERVAL_MS", 1000)) * time.Millisecond,
-		HTTPPort:           envInt("PORT", 5434),
-		DBFile:             envStr("DB_FILE", "modbus_history.db"),
-		RetentionHours:     envInt("RETENTION_HOURS", 72),
-		CleanupInterval:    time.Duration(envInt("CLEANUP_INTERVAL_MIN", 60)) * time.Minute,
-		HistoryRowLimit:    envInt("HISTORY_ROW_LIMIT", 10000),
-		RingSize:           envInt("RING_SIZE", 120),
-		HeartbeatIntervalS: envInt("HEARTBEAT_INTERVAL_S", 5),
+		PLCIP:                envStr("PLC_IP", "192.168.100.64"),
+		PLCPort:              envInt("PLC_PORT", 502),
+		PLCSlaveID:           byte(envInt("PLC_SLAVE_ID", 1)),
+		PLCTimeout:           time.Duration(envInt("PLC_TIMEOUT_MS", 3000)) * time.Millisecond,
+		PollInterval:         time.Duration(envInt("POLL_INTERVAL_MS", 1000)) * time.Millisecond,
+		HTTPPort:             envInt("PORT", 5434),
+		DBFile:               envStr("DB_FILE", "modbus_history.db"),
+		RetentionHours:       envInt("RETENTION_HOURS", 48),
+		CleanupInterval:      time.Duration(envInt("CLEANUP_INTERVAL_MIN", 60)) * time.Minute,
+		HistoryRowLimit:      envInt("HISTORY_ROW_LIMIT", 10000),
+		RingSize:             envInt("RING_SIZE", 120),
+		HeartbeatIntervalS:   envInt("HEARTBEAT_INTERVAL_S", 5),
+		AggregationInterval:  time.Duration(envInt("AGGREGATION_INTERVAL_MIN", 10)) * time.Minute,
+		SummaryRetentionDays: envInt("SUMMARY_RETENTION_DAYS", 30),
+		SyncEnabled:          envStr("SYNC_ENABLED", "false") == "true",
+		SyncAPIURL:           envStr("SYNC_API_URL", ""),
+		SyncAPIKey:           envStr("SYNC_API_KEY", ""),
+		SyncInterval:         time.Duration(envInt("SYNC_INTERVAL_S", 30)) * time.Second,
+		SyncBatchSize:        envInt("SYNC_BATCH_SIZE", 100),
 	}
 }
 

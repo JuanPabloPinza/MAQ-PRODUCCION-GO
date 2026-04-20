@@ -1,10 +1,12 @@
 // MAQ-PRODUCCION-GO: Lector de sensores industriales Modbus TCP para Raspberry Pi.
 //
 // Goroutines:
-//   1. PLC Reader  — lee del PLC cada 1s, envía a ring buffer y channel
-//   2. Batch Writer — consume del channel, persiste en SQLite
-//   3. Cleanup      — purga datos antiguos cada hora
-//   4. HTTP Server  — sirve API REST y panel web
+//   1. PLC Reader   — lee del PLC cada 1s, envía a ring buffer y channel
+//   2. Batch Writer  — consume del channel, persiste raw en SQLite
+//   3. Cleanup       — purga raw agregados >48h, summaries sincronizados >30d
+//   4. Aggregator    — cada hora calcula hourly_summaries desde raw data
+//   5. Syncer        — cada 30s envía summaries no sincronizados al .NET API
+//   6. HTTP Server   — sirve API REST y panel web
 //
 // Todas las goroutines se coordinan vía context para graceful shutdown.
 package main
@@ -26,6 +28,7 @@ import (
 	"maq-produccion/internal/modbus"
 	"maq-produccion/internal/ringbuf"
 	"maq-produccion/internal/storage"
+	"maq-produccion/internal/sync"
 )
 
 //go:embed all:web
@@ -46,6 +49,8 @@ func main() {
 		"poll_interval", cfg.PollInterval,
 		"retention_hours", cfg.RetentionHours,
 		"ring_size", cfg.RingSize,
+		"sync_enabled", cfg.SyncEnabled,
+		"aggregation_interval", cfg.AggregationInterval,
 	)
 
 	// Context con cancelación para graceful shutdown
@@ -61,6 +66,7 @@ func main() {
 		cfg.DBFile,
 		cfg.RetentionHours,
 		cfg.HeartbeatIntervalS,
+		cfg.SummaryRetentionDays,
 		cfg.CleanupInterval,
 		logger,
 	)
@@ -89,8 +95,8 @@ func main() {
 	// ─── PLC Reader (goroutine 1) ───────────────────────────────────────────
 	reader := modbus.NewReader(mbClient, cfg.PollInterval, logger)
 
-	// Canal para el batch writer
-	storeCh := make(chan *modbus.Snapshot, 20)
+	// Canal para el batch writer (200 items para evitar overflow)
+	storeCh := make(chan *modbus.Snapshot, 200)
 
 	// Goroutine que distribuye snapshots al ring buffer y al storage
 	go func() {
@@ -107,7 +113,8 @@ func main() {
 				select {
 				case storeCh <- snap:
 				default:
-					// Si el store es lento, no bloquear
+					// Canal lleno — esto NO debería pasar con 200 items
+					logger.Warn("Canal de storage lleno (200 items), descartando snapshot")
 				}
 			}
 		}
@@ -119,17 +126,33 @@ func main() {
 	// ─── Cleanup (goroutine 3) ──────────────────────────────────────────────
 	go store.RunCleanup(ctx)
 
+	// ─── Aggregator (goroutine 4) ───────────────────────────────────────────
+	aggregator := storage.NewAggregator(store, cfg.AggregationInterval, logger)
+	go aggregator.Run(ctx)
+
+	// ─── Syncer (goroutine 5, solo si habilitado) ───────────────────────────
+	var syncer *datasync.Syncer
+	if cfg.SyncEnabled && cfg.SyncAPIURL != "" {
+		syncer = datasync.NewSyncer(store, cfg.SyncAPIURL, cfg.SyncAPIKey, cfg.SyncInterval, cfg.SyncBatchSize, logger)
+		go syncer.Run(ctx)
+		logger.Info("Sync habilitado", "api_url", cfg.SyncAPIURL)
+	} else {
+		logger.Info("Sync deshabilitado (SYNC_ENABLED=false o SYNC_API_URL vacío)")
+	}
+
 	// ─── PLC Reader start (goroutine 1) ─────────────────────────────────────
 	go reader.Run(ctx)
 
-	// ─── HTTP Server (goroutine 4) ──────────────────────────────────────────
+	// ─── HTTP Server (goroutine 6) ──────────────────────────────────────────
 	srv := &api.Server{
-		Reader: reader,
-		Client: mbClient,
-		Ring:   ring,
-		Store:  store,
-		Logger: logger,
-		Limit:  cfg.HistoryRowLimit,
+		Reader:    reader,
+		Client:    mbClient,
+		Ring:      ring,
+		Store:     store,
+		Logger:    logger,
+		Limit:     cfg.HistoryRowLimit,
+		Syncer:    syncer,
+		StartTime: time.Now(),
 	}
 
 	// Inyectar panel web embebido

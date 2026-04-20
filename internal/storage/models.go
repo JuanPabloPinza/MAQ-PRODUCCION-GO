@@ -86,6 +86,28 @@ type DayTableAnalysis struct {
 	Rows   []MachineHourRow `json:"rows"`
 }
 
+// HourlySummary es el resumen agregado por máquina×hora.
+type HourlySummary struct {
+	ID             int64   `json:"id,omitempty"`
+	Address        int     `json:"address"`
+	MachineName    string  `json:"machineName"`
+	HourEpoch      int64   `json:"hourEpoch"`
+	HourLabel      string  `json:"hourLabel"`
+	FirstValue     float64 `json:"firstValue"`
+	LastValue      float64 `json:"lastValue"`
+	MinValue       float64 `json:"minValue"`
+	MaxValue       float64 `json:"maxValue"`
+	Delta          float64 `json:"delta"`
+	AvgSpeed       float64 `json:"avgSpeed"`
+	MaxSpeed       float64 `json:"maxSpeed"`
+	StoppedSeconds float64 `json:"stoppedSeconds"`
+	RunningSeconds float64 `json:"runningSeconds"`
+	TotalSeconds   float64 `json:"totalSeconds"`
+	Samples        int     `json:"samples"`
+	Synced         int     `json:"synced"`
+	CreatedAt      string  `json:"createdAt"`
+}
+
 // MachineInfo describe una máquina estática para el análisis.
 type MachineInfo struct {
 	Address     int
