@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -12,17 +13,20 @@ import (
 	"maq-produccion/internal/modbus"
 	"maq-produccion/internal/ringbuf"
 	"maq-produccion/internal/storage"
+	"maq-produccion/internal/sync"
 )
 
 // Server agrupa las dependencias para los handlers HTTP.
 type Server struct {
-	Reader  *modbus.Reader
-	Client  *modbus.Client
-	Ring    *ringbuf.RingBuffer
-	Store   *storage.Store
-	Logger  *slog.Logger
-	Limit   int // default row limit para history
-	webFS   fs.FS
+	Reader    *modbus.Reader
+	Client    *modbus.Client
+	Ring      *ringbuf.RingBuffer
+	Store     *storage.Store
+	Logger    *slog.Logger
+	Limit     int // default row limit para history
+	webFS     fs.FS
+	Syncer    *datasync.Syncer
+	StartTime time.Time
 }
 
 // NewRouter crea el router HTTP con todos los endpoints.
@@ -58,6 +62,10 @@ func NewRouter(s *Server) http.Handler {
 		r.Post("/pulsos/reset-all-start", s.handleResetAllPulsos)
 		r.Post("/full-reset", s.handleFullReset)
 		r.Post("/reset/{memory}", s.handleResetMemory)
+
+		// Monitoreo
+		r.Get("/sync/status", s.handleSyncStatus)
+		r.Get("/health", s.handleHealth)
 	})
 
 	return r
